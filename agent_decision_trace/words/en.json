@@ -1,0 +1,34 @@
+{
+  "about": "English starter list. Regular expressions, case-insensitive. Copy it, add the words YOU use, and point DECISION_TRACE_WORDS to your copy.",
+  "scold": [
+    "nonsense",
+    "rubbish",
+    "garbage answer",
+    "sloppy",
+    "you(?:'re| are) (?:just |completely |simply )?wrong",
+    "(?:that|this|it)(?:'s| is) (?:just |completely |simply |still )?wrong",
+    "wrong again",
+    "not what I (?:asked|wanted|said|meant)",
+    "you (?:messed|screwed) (?:it |this |that )?up",
+    "you (?:ignored|missed|forgot) (?:my|what I)",
+    "you made (?:that|this|it) up",
+    "I (?:already |just )?told you",
+    "stop guessing"
+  ],
+  "not_scold": [
+    "(?:not|isn't|wasn't) (?:nonsense|rubbish|sloppy|wrong)",
+    "the words? [\"']?(?:nonsense|rubbish|sloppy)",
+    "(?:if|whether|when|unless|in case) (?:you(?:'re| are)|(?:that|this|it)(?:'s| is)) (?:just |completely |simply |still )?wrong"
+  ],
+  "praise": [
+    "well done",
+    "(?:good|great|nice|excellent) (?:job|work|catch)",
+    "(?:that's|this is|it's) (?:exactly )?what I (?:wanted|needed|asked for)",
+    "you nailed it",
+    "\\A(?:perfect|excellent|awesome|brilliant)"
+  ],
+  "not_praise": [
+    "(?:not|isn't|wasn't) (?:a |an |exactly |very )*(?:well done|(?:good|great|nice|excellent) (?:job|work|catch)|what I (?:wanted|needed|asked for))",
+    "(?:good|great|nice|excellent) (?:job|work) (?:offers?|titles?|descriptions?|ads?|boards?|posts?)"
+  ]
+}

@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use agent-decision-trace in research or software, please cite it as below."
+title: "agent-decision-trace"
+type: software
+authors:
+  - family-names: Dziatkovskii
+    given-names: Anton
+    orcid: "https://orcid.org/0000-0001-7408-3054"
+    affiliation: "Palo Alto AI Research Lab"
+repository-code: "https://github.com/tonydzi/agent-decision-trace"
+url: "https://github.com/tonydzi/agent-decision-trace"
+abstract: >-
+  A Claude Code hook that saves what the agent was thinking right before you scolded or praised it, and shows it back to the agent.

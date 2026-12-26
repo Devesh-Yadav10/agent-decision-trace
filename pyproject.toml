@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-decision-trace"
+version = "0.1.0"
+description = "Claude Code hook: when you scold or praise the agent, keep what it was thinking and show it back"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Anton Dziatkovskii" }]
+keywords = ["claude-code", "hooks", "ai-agents", "reasoning", "observability"]
+
+[project.urls]
+Homepage = "https://github.com/tonydzi/agent-decision-trace"
+
+[project.scripts]
+agent-decision-trace = "agent_decision_trace.decision_trace:main"
+
+[tool.setuptools]
+packages = ["agent_decision_trace"]
+
+[tool.setuptools.package-data]
+agent_decision_trace = ["words/*.json", "examples/*.jsonl"]
