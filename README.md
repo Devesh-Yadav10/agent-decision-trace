@@ -99,7 +99,7 @@ All numbers come from the private version of this hook and one heavy user. Detai
 
 ## What is not verified yet
 
-- **Reviews ended in disagreement.** Codex reviewed this public version twice and said NOT_OK both times. Qwen, DeepSeek and Kimi each reviewed it once and also said NOT_OK. Every defect we could reproduce is fixed and has a test, except the slow patterns described in [docs/word-lists.md](docs/word-lists.md). One claim, from Kimi, was wrong. Nobody has reviewed the last fixes. The private version had one outside reviewer, Codex, and also ended with NOT_OK.
+- **Reviews ended in disagreement.** Codex reviewed this public version three times and said NOT_OK each time. Qwen, DeepSeek and Kimi each reviewed it once and also said NOT_OK. Every defect we could reproduce is fixed and has a test, except the slow patterns described in [docs/word-lists.md](docs/word-lists.md). One claim, from Kimi, was wrong. Nobody has reviewed the last fixes. The private version had one outside reviewer, Codex, and also ended with NOT_OK.
 - **A full live session with this public version.** Claude Code 2.1.358 on macOS did start the installed hook and a card was saved, but the model was offline in that test. The private version has been in use since 2026-12-25.
 - **Whether it helps.** We have not measured if agents repeat fewer mistakes with this hook.
 - **The English list** was checked on invented phrases only. The complaints we measured were mostly Russian.
