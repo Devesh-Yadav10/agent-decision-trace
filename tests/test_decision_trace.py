@@ -100,6 +100,12 @@ class WordsTest(unittest.TestCase):
                              "Nonsense.", "stop guessing", "ты опять ошибся", "это чушь", "опять не то",
                              "это не то, что я просил", "я же тебе говорил"])
 
+    def test_english_complaints_are_found(self):
+        """Guards against missing common direct English complaints."""
+        self.check("scold", ["You did it again!","That didn’t fix it.","Why did you delete that?",
+                             "You broke the build.","You changed the wrong file.","You didn't follow my instructions.",
+                             "You missed the point.","That made it worse."], spec="en")
+
     def test_praise_is_found(self):
         """Guards against losing the positive half of the journal."""
         self.check("praise", ["Great job", "well done!", "Perfect, thanks", "молодец", "Отлично, дальше"])
@@ -109,7 +115,11 @@ class WordsTest(unittest.TestCase):
         self.check(None, ["this is not nonsense", 'what does the word "nonsense" mean', "check whether it's wrong",
                           "find great job offers", "not a good job", "он молодец", "слово «чушь»", "это не бред",
                           "find a perfect hotel", "бредень", "", "   ", None, 42, ["nonsense"],
-                          "<system-reminder>nonsense</system-reminder>", "[tag] nonsense", "Caveat: nonsense"])
+                          "<system-reminder>nonsense</system-reminder>", "[tag] nonsense", "Caveat: nonsense",
+                          "You did it again successfully.","If that didn't fix it, reboot.",
+                          "She asked, why did you delete that?","Check whether you broke the build.",
+                          "If you changed the wrong file, revert it.","Tell me if you didn't follow my instructions.",
+                          "Suppose you missed the point.","If that made it worse, roll back."])
 
     def test_scolding_wins_over_praise(self):
         """Guards against storing an ironic compliment as success."""
