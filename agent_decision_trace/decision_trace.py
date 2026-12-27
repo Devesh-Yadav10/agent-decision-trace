@@ -532,13 +532,28 @@ def write_settings(path, data):
     path = os.path.realpath(path)  # keep a symlinked settings file a symlink
     os.makedirs(os.path.dirname(path), exist_ok=True)
     backup = None
+    indent, newline, ending, encoding, ascii_only = 2, "\n", "\n", "utf-8", False
     if os.path.exists(path):
         backup = "%s.bak-decision-trace-%s-%d" % (path, time.strftime("%Y%m%d%H%M%S"), os.getpid())
         shutil.copy2(path, backup)
+        with open(backup, "rb") as original:
+            raw = original.read()
+        if raw.startswith(b"\xef\xbb\xbf"):
+            encoding = "utf-8-sig"
+        text = raw.decode(encoding)
+        newline = "\r\n" if "\r\n" in text else "\n"
+        match = re.search(r'(?m)^([ \t]+)"', text)
+        if match:
+            indent = match.group(1)
+        elif text.strip() and "\n" not in text.strip():
+            indent = None
+        ending = re.search(r'(?:\r?\n)*\Z', text).group()
+        # Keep escaped Unicode in ASCII-only files, and literal Unicode otherwise.
+        ascii_only = text.isascii()
     handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".settings-")
     try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
-            out.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        with os.fdopen(handle, "w", encoding=encoding, newline="") as out:
+            out.write(json.dumps(data, ensure_ascii=ascii_only, indent=indent).replace("\n", newline) + ending)
         if backup:
             shutil.copymode(path, temporary)
         os.replace(temporary, path)
