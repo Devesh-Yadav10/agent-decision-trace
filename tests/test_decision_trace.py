@@ -208,6 +208,30 @@ class ScrubTest(unittest.TestCase):
 class HookTest(Base):
     """The hook as Claude Code runs it."""
 
+    def test_concurrent_hook_writers_keep_every_card(self):
+        """Guards against lost or interleaved journal lines when ten sessions write concurrently."""
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        self.write(user("invented request"), agent(say("invented answer")))
+        count = 10
+        barrier = Barrier(count)
+
+        def run(i):
+            payload = {"prompt": SCOLD, "session_id": "fixture-%d" % i,
+                       "transcript_path": str(self.transcript)}
+            barrier.wait(timeout=10)
+            return self.run_tool("hook", stdin=json.dumps(payload).encode("utf-8"))
+
+        with ThreadPoolExecutor(count) as pool:
+            results = list(pool.map(run, range(count)))
+        for result in results:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        cards = self.cards()
+        self.assertEqual(len(cards), count, [r.stderr for r in results])
+        self.assertEqual({card["session_id"] for card in cards},
+                         {"fixture-%d" % i for i in range(count)})
+
     def test_card_holds_the_previous_turn_only(self):
         """Guards against an older turn, the current prompt, a subagent or harness text getting into the card."""
         self.write(user("old request"), agent(think("old thought"), say("old answer")),

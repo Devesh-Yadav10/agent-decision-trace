@@ -342,14 +342,26 @@ def save(card):
         try:
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             # 0600: cards hold your conversations. On Windows the mode is ignored, folder permissions apply.
-            handle = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0), 0o600)
-            with os.fdopen(handle, "ab+") as journal:
-                journal.seek(0, os.SEEK_END)
-                if journal.tell():  # a torn last line must not swallow this card too
-                    journal.seek(-1, os.SEEK_END)
-                    if journal.read(1) != b"\n":
-                        data = b"\n" + data
-                journal.write(data)
+            # On Windows O_APPEND performs a seek followed by a write, so concurrent
+            # writers can overwrite one another. Serialize the tail check and write
+            # on every platform, using a separate lock file so readers remain free.
+            lock = os.open(path + ".lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
+            with os.fdopen(lock, "r+b") as guard:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(guard.fileno(), msvcrt.LK_LOCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(guard.fileno(), fcntl.LOCK_EX)
+                handle = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0), 0o600)
+                with os.fdopen(handle, "ab+") as journal:
+                    journal.seek(0, os.SEEK_END)
+                    prefix = b""
+                    if journal.tell():  # a torn last line must not swallow this card too
+                        journal.seek(-1, os.SEEK_END)
+                        if journal.read(1) != b"\n":
+                            prefix = b"\n"
+                    journal.write(prefix + data)
             return path
         except OSError as error:
             print("decision_trace: cannot write %s: %s" % (path, error), file=sys.stderr)
