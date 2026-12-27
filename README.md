@@ -70,7 +70,7 @@ There are English and Russian lists. Details: [docs/word-lists.md](docs/word-lis
 | `demo` | shows a card made from an invented transcript |
 | `check "text"` | tells whether a prompt would be recorded |
 | `trace FILE.jsonl` | prints the last turn of any Claude Code transcript |
-| `show 5` | prints the last 5 cards, `--json` for scripts |
+| `show 5` | prints the last 5 cards; filter with `--kind praise`, `--model NAME`, `--since YYYY-MM-DD` (inclusive journal date), combine filters and use `--json` for scripts |
 | `install`, `uninstall` | print the plan, change files only with `--apply` |
 
 | Variable | Default |
