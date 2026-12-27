@@ -13,7 +13,15 @@
     "you (?:ignored|missed|forgot) (?:my|what I)",
     "you made (?:that|this|it) up",
     "I (?:already |just )?told you",
-    "stop guessing"
+    "stop guessing",
+    "\\Ayou did it again(?=[.!?]|$)",
+    "\\A(?:that|this) (?:didn't|did not) fix it(?=[.!?]|$)",
+    "\\Awhy did you delete that(?: file)?(?=[.!?]|$)",
+    "\\Ayou broke the build(?=[.!?]|$)",
+    "\\Ayou changed the wrong file(?=[.!?]|$)",
+    "\\Ayou (?:didn't|did not) follow my instructions(?=[.!?]|$)",
+    "\\Ayou missed the point(?=[.!?]|$)",
+    "\\A(?:that|this) made it worse(?=[.!?]|$)"
   ],
   "not_scold": [
     "(?:not|isn't|wasn't) (?:nonsense|rubbish|sloppy|wrong)",
