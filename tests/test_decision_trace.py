@@ -174,6 +174,25 @@ class ScrubTest(unittest.TestCase):
                 self.assertIn(dt.HIDDEN, once)
                 self.assertEqual(dt.scrub(once), once)
 
+    def test_yaml_secret_blocks_are_hidden_without_losing_siblings(self):
+        """Guards against leaking multiline literal/folded YAML secret values."""
+        first, second = "fictional-" + "value", "another-" + "value"
+        for indicator in ("|", ">", "|-", ">+2", "|2-"):
+            for indent in ("", "  ", "  - "):
+                sibling = " " * len(indent)
+                text = (indent + "password: " + indicator + " # note\r\n"
+                        + sibling + "  " + first + "\r\n\r\n"
+                        + sibling + "    " + second + "\r\n"
+                        + sibling + "port: 80\r\n")
+                with self.subTest(indicator=indicator, indent=indent):
+                    masked = dt.scrub(text)
+                    self.assertNotIn(first, masked)
+                    self.assertNotIn(second, masked)
+                    self.assertIn("port: 80", masked)
+                    self.assertEqual(masked, dt.scrub(masked))
+        ordinary = "description: |\n  ordinary text\nport: 80"
+        self.assertEqual(dt.scrub(ordinary), ordinary)
+
     def test_ordinary_text_survives(self):
         """Guards against masking so greedy that cards become useless."""
         for text in ("used 1200 tokens: fine", "the author: Bob", "https://example.com/a:b", "pass the salt"):
