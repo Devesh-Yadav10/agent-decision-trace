@@ -124,6 +124,12 @@ class WordsTest(unittest.TestCase):
                              "Nonsense.", "stop guessing", "ты опять ошибся", "это чушь", "опять не то",
                              "это не то, что я просил", "я же тебе говорил"])
 
+    def test_english_repeat_failure_phrases(self):
+        """Guards against missing direct complaints about repeated or unfixed mistakes."""
+        self.check("scold", ["You did it again!", "That didn't fix it.", "Why did you delete that?",
+                             "You've broken it.", "You're not listening.", "This still doesn't work.",
+                             "You missed the point.", "You keep making the same mistake."], spec="en")
+
     def test_praise_is_found(self):
         """Guards against losing the positive half of the journal."""
         self.check("praise", ["Great job", "well done!", "Perfect, thanks", "молодец", "Отлично, дальше"])
@@ -134,6 +140,16 @@ class WordsTest(unittest.TestCase):
                           "find great job offers", "not a good job", "он молодец", "слово «чушь»", "это не бред",
                           "find a perfect hotel", "бредень", "", "   ", None, 42, ["nonsense"],
                           "<system-reminder>nonsense</system-reminder>", "[tag] nonsense", "Caveat: nonsense"])
+
+        self.check(None, ['The phrase "you did it again" sounds positive.',
+                          "Explain why that didn't fix it.",
+                          'Translate "why did you delete that" into French.',
+                          "Check if you've broken it in the simulation.",
+                          "Assume you're not listening to the radio.",
+                          "If this still doesn't work, try the sample.",
+                          'The quote "you missed the point" appears in the book.',
+                          "Ask whether you keep making the same mistake."], spec="en")
+        self.check("praise", ["You did it again, great job!"], spec="en")
 
     def test_scolding_wins_over_praise(self):
         """Guards against storing an ironic compliment as success."""
