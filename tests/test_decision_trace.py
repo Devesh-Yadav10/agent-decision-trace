@@ -460,6 +460,32 @@ class SetupTest(Base):
         backups = [json.loads(p.read_text(encoding="utf-8")) for p in self.settings.parent.glob("settings.json.bak-*")]
         self.assertIn(self.OTHER, backups)  # the original file can be restored
 
+    def test_settings_format_round_trip(self):
+        """Guards against formatting churn in tab/space-indented settings using LF or CRLF."""
+        self.settings.parent.mkdir(exist_ok=True)
+        for indent in (4, "\t"):
+            for newline in ("\n", "\r\n"):
+                for ensure_ascii in (True, False):
+                    with self.subTest(indent=indent, newline=newline, ensure_ascii=ensure_ascii):
+                        before = (json.dumps(self.OTHER, indent=indent, ensure_ascii=ensure_ascii)
+                                  .replace("\n", newline) + newline).encode("utf-8")
+                        self.settings.write_bytes(before)
+                        self.assertEqual(self.run_tool("install", "--apply").returncode, 0)
+                        installed = self.settings.read_bytes().decode("utf-8")
+                        self.assertIn(newline + (indent if isinstance(indent, str) else " " * indent)
+                                      + '"model"', installed)
+                        self.assertEqual(self.run_tool("uninstall", "--apply").returncode, 0)
+                        self.assertEqual(self.settings.read_bytes(), before)
+
+    def test_no_trailing_newline_is_preserved(self):
+        """Guards the common json.dumps(indent=4) file with no final newline."""
+        self.settings.parent.mkdir(exist_ok=True)
+        before = json.dumps(self.OTHER, indent=4).encode("utf-8")
+        self.settings.write_bytes(before)
+        self.assertEqual(self.run_tool("install", "--apply").returncode, 0)
+        self.assertEqual(self.run_tool("uninstall", "--apply").returncode, 0)
+        self.assertEqual(self.settings.read_bytes(), before)
+
     def test_no_settings_yet(self):
         """Guards against failing on a fresh machine and against leaving empty sections behind."""
         self.assertEqual(self.run_tool("install", "--apply").returncode, 0)
