@@ -91,6 +91,33 @@ SECRET_ARG = re.compile(
     r"(\"(?:\\.|[^\"\\\n])*(?:\"|(?=\n)|$)|'[^'\n]*(?:'|(?=\n)|$)|(?<=:)[^\s\"'<>]{1,200}(?=@)|(?:\\[^\s\"']|[^\s\"'\\])+)", re.I)
 
 
+YAML_BLOCK = re.compile(r"^([ \t]*(?:-[ \t]+)?)([^:\r\n]+:[ \t]*)([|>](?:[1-9][+-]?|[+-][1-9]?)?)[ \t]*(?:#[^\r\n]*)?(\r?\n|$)")
+
+
+def scrub_yaml_blocks(text):
+    """Mask secret-valued literal/folded YAML blocks before truncating their contents."""
+    lines = text.splitlines(keepends=True)
+    result, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        block = YAML_BLOCK.fullmatch(line)
+        if not block or not SECRET_KV.search(block.group(2) + block.group(3)):
+            result.append(line)
+            i += 1
+            continue
+        indent = len(block.group(1))
+        result.append(block.group(1) + block.group(2) + HIDDEN + block.group(4))
+        i += 1
+        # Blank lines belong to the block. A sibling at the key's indent ends it.
+        while i < len(lines):
+            content = lines[i]
+            if content.strip() and len(content) - len(content.lstrip(" \t")) <= indent:
+                break
+            i += 1
+    return "".join(result)
+
+
+
 def scrub(text):
     """Return text with secret-looking parts replaced by [REDACTED]. Running it twice changes nothing.
 
@@ -103,7 +130,7 @@ def scrub(text):
         quote = value[0] if len(value) > 1 and value[0] in "\"'" and value[-1] == value[0] else ""
         return match.group(1) + quote + HIDDEN + quote
 
-    text = PEM.sub(HIDDEN, text or "")
+    text = scrub_yaml_blocks(PEM.sub(HIDDEN, text or ""))
     if len(text) > SCRUB_CAP:  # a card only keeps the edges; on a megabyte line these patterns take minutes
         # The cut may split a secret or separate it from its name. So the last word before the cut goes,
         # and so does the rest of the line after it.
