@@ -43,6 +43,7 @@ import shutil
 import sys
 import tempfile
 import time
+from datetime import date
 
 __version__ = "0.1.0"
 
@@ -455,7 +456,7 @@ def render(card):
     return "\n".join(lines)
 
 
-def cmd_show(count, as_json):
+def cmd_show(count, as_json, kind=None, model=None, since=None):
     """Print the last cards from both journals. Exit 1 if something could not be read; readable cards still print."""
     cards, code = [], 0
     for path in journal_paths():
@@ -474,12 +475,18 @@ def cmd_show(count, as_json):
             except ValueError:
                 print("broken line %d in %s, skipped" % (number, path), file=sys.stderr)
                 code = 1
-    cards = sorted((c for c in cards if isinstance(c, dict)), key=lambda c: str(c.get("ts")))[-count:]
+    filtered = (c for c in cards if isinstance(c, dict)
+                and (kind is None or c.get('kind') == kind)
+                and (model is None or c.get('model') == model)
+                and (since is None or (isinstance(c.get('ts'), str) and c['ts'][:10] >= since)))
+    cards = sorted(filtered, key=lambda c: str(c.get('ts')))[-count:]
     if as_json:
         for card in cards:
             print(json.dumps(card))  # ASCII only, so it stays valid JSON on any console code page
     elif cards:
         print("\n\n".join(render(card) for card in cards))
+    elif any(value is not None for value in (kind, model, since)) and not code:
+        print("no matching cards")
     else:
         print("no cards yet: %s" % journal_paths()[0] if not code else "unknown: the journal was not fully read")
     return code
@@ -674,6 +681,9 @@ def main(argv=None):
     show = sub.add_parser("show", help="print the last cards")
     show.add_argument("count", nargs="?", type=int, default=3)
     show.add_argument("--json", action="store_true", help="one JSON object per line")
+    show.add_argument("--kind", choices=("praise", "scold"), help="filter by feedback kind")
+    show.add_argument("--model", help="filter by exact model name")
+    show.add_argument("--since", help="inclusive journal date (YYYY-MM-DD)")
     for name in ("install", "uninstall"):
         sub.add_parser(name, help=name + " the Claude Code hook").add_argument(
             "--apply", action="store_true", help="really change files")
@@ -685,7 +695,14 @@ def main(argv=None):
             print("decision_trace: %s: %s" % (type(error).__name__, error), file=sys.stderr)
         return 0
     if args.command == "show":
-        return cmd_show(max(1, args.count), args.json)
+        if args.since is not None:
+            try:
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.since):
+                    raise ValueError()
+                date.fromisoformat(args.since)
+            except ValueError:
+                show.error("--since must be a valid date in YYYY-MM-DD format")
+        return cmd_show(max(1, args.count), args.json, args.kind, args.model, args.since)
     if args.command == "trace":
         return cmd_trace(args.file)
     if args.command == "check":

@@ -83,6 +83,30 @@ class Base(unittest.TestCase):
         return json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
 
 
+class ShowFilterTest(Base):
+    def test_filters_before_limit_in_both_formats(self):
+        """Guards against filtering only the newest cards and losing matching older entries."""
+        self.dir.mkdir()
+        cards = [
+            dict(ts="2026-11-30T23:59:00+0000", kind="praise", model="model-a", word="before"),
+            dict(ts="2026-12-01T00:00:00+0000", kind="praise", model="model-a", word="boundary"),
+            dict(ts="2026-12-02T00:00:00+0000", kind="praise", model="model-b", word="other"),
+            dict(ts="2026-12-03T00:00:00+0000", kind="scold", model="model-a", word="later"),
+        ]
+        self.journal.write_text("\n".join(map(json.dumps, cards)) + "\n", encoding="utf-8")
+        args = ("show", "1", "--kind", "praise", "--model", "model-a", "--since", "2026-12-01")
+        result = self.run_tool(*args, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([json.loads(line) for line in result.stdout.splitlines()], [cards[1]])
+        human = self.run_tool(*args)
+        self.assertEqual(human.returncode, 0, human.stderr)
+        self.assertIn(b"boundary", human.stdout)
+        self.assertNotIn(b"later", human.stdout)
+        self.assertEqual(json.loads(self.run_tool("show", "1", "--json").stdout), cards[-1])
+        self.assertEqual(self.run_tool("show", "--model", "missing", "--json").stdout, b"")
+        self.assertEqual(self.run_tool("show", "--since", "2026-02-30").returncode, 2)
+
+
 class WordsTest(unittest.TestCase):
     """The bundled word lists."""
 
