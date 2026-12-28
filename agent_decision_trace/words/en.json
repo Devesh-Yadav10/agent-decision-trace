@@ -13,12 +13,22 @@
     "you (?:ignored|missed|forgot) (?:my|what I)",
     "you made (?:that|this|it) up",
     "I (?:already |just )?told you",
-    "stop guessing"
+    "stop guessing",
+    "\\Ayou did it again",
+    "\\Athat did(?:n't| not) fix it",
+    "\\Awhy did you delete that",
+    "\\Ayou(?:'ve| have) broken it",
+    "\\Ayou(?:'re| are) not listening",
+    "\\Athis still does(?:n't| not) work",
+    "\\Ayou missed the point",
+    "\\Ayou keep making the same mistake"
   ],
   "not_scold": [
     "(?:not|isn't|wasn't) (?:nonsense|rubbish|sloppy|wrong)",
     "the words? [\"']?(?:nonsense|rubbish|sloppy)",
-    "(?:if|whether|when|unless|in case) (?:you(?:'re| are)|(?:that|this|it)(?:'s| is)) (?:just |completely |simply |still )?wrong"
+    "(?:if|whether|when|unless|in case) (?:you(?:'re| are)|(?:that|this|it)(?:'s| is)) (?:just |completely |simply |still )?wrong",
+    "\\Ayou did it again[,! ]+(?:great|good|nice|well done|thank)",
+    "\\A(?:you did it again|that didn't fix it|why did you delete that|you've broken it|you're not listening|this still doesn't work|you missed the point|you keep making the same mistake) (?:is a|was a|is an|was an|means)"
   ],
   "praise": [
     "well done",
