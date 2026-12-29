@@ -17,6 +17,7 @@ COMMANDS
     check "text"             would this prompt be recorded?
     trace FILE.jsonl         print the last turn of any Claude Code transcript, write nothing
     show [N] [--json]        print the last N cards
+    prune --days N [--apply] preview removal of cards older than N days
     install [--apply]        add the hook to Claude Code settings (without --apply: only print the plan)
     uninstall [--apply]      remove the hook, keep the journal
     hook                     what Claude Code itself calls, JSON on stdin
@@ -36,6 +37,7 @@ LIMITS
 Python 3.9+, standard library only. MIT license.
 """
 import argparse
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -43,7 +45,7 @@ import shutil
 import sys
 import tempfile
 import time
-from datetime import date
+from datetime import date, timedelta
 
 __version__ = "0.1.0"
 
@@ -363,6 +365,20 @@ def journal_paths():
     return list(dict.fromkeys(os.path.join(folder, "journal.jsonl") for folder in (main_dir, default_dir())))
 
 
+@contextmanager
+def journal_lock(path):
+    """Serialize writers and atomic journal replacement using the same sidecar lock."""
+    lock = os.open(path + ".lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
+    with os.fdopen(lock, "r+b") as guard:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(guard.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(guard.fileno(), fcntl.LOCK_EX)
+        yield
+
+
 def save(card):
     """Append the card to the first journal that accepts it. Return its path, or None with reasons on stderr."""
     data = (json.dumps(card, ensure_ascii=False) + "\n").encode("utf-8", "replace")  # half an emoji must not fail
@@ -373,14 +389,7 @@ def save(card):
             # On Windows O_APPEND performs a seek followed by a write, so concurrent
             # writers can overwrite one another. Serialize the tail check and write
             # on every platform, using a separate lock file so readers remain free.
-            lock = os.open(path + ".lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
-            with os.fdopen(lock, "r+b") as guard:
-                if os.name == "nt":
-                    import msvcrt
-                    msvcrt.locking(guard.fileno(), msvcrt.LK_LOCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(guard.fileno(), fcntl.LOCK_EX)
+            with journal_lock(path):
                 handle = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0), 0o600)
                 with os.fdopen(handle, "ab+") as journal:
                     journal.seek(0, os.SEEK_END)
@@ -489,6 +498,61 @@ def cmd_show(count, as_json, kind=None, model=None, since=None):
         print("no matching cards")
     else:
         print("no cards yet: %s" % journal_paths()[0] if not code else "unknown: the journal was not fully read")
+    return code
+
+
+def prune_journal(path, cutoff, apply):
+    """Keep unreadable/undated lines verbatim; return counts without exposing card contents."""
+    kept, removed, invalid = [], 0, 0
+    with open(path, "rb") as handle:
+        for line in handle:
+            try:
+                card = json.loads(line)
+                stamp = card.get("ts") if isinstance(card, dict) else None
+                if not isinstance(stamp, str):
+                    raise ValueError("missing date")
+                day = date.fromisoformat(stamp[:10])
+            except (ValueError, UnicodeError):
+                invalid += 1
+                kept.append(line)
+                continue
+            if day < cutoff:
+                removed += 1
+            else:
+                kept.append(line)
+    if apply and removed:
+        descriptor, temporary = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".journal-")
+        try:
+            with os.fdopen(descriptor, "wb") as out:
+                out.writelines(kept)
+                out.flush()
+                os.fsync(out.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, path)
+        except BaseException:
+            os.unlink(temporary)
+            raise
+    return removed, invalid
+
+
+def cmd_prune(days, apply):
+    """Preview by default. On apply, hold the write lock from read through replacement."""
+    cutoff = date.today() - timedelta(days=days)
+    code = 0
+    for path in journal_paths():
+        if not os.path.exists(path):
+            continue
+        try:
+            if apply:
+                with journal_lock(path):
+                    removed, invalid = prune_journal(path, cutoff, True)
+            else:
+                removed, invalid = prune_journal(path, cutoff, False)
+            print("%s: %s %d card(s) before %s; kept %d unreadable or undated line(s)"
+                  % (path, "removed" if apply else "would remove", removed, cutoff, invalid))
+        except OSError as error:
+            print("cannot prune journal %s: %s" % (path, error), file=sys.stderr)
+            code = 1
     return code
 
 
@@ -684,6 +748,9 @@ def main(argv=None):
     show.add_argument("--kind", choices=("praise", "scold"), help="filter by feedback kind")
     show.add_argument("--model", help="filter by exact model name")
     show.add_argument("--since", help="inclusive journal date (YYYY-MM-DD)")
+    prune = sub.add_parser("prune", help="preview removing old journal cards")
+    prune.add_argument("--days", required=True, type=int, help="keep cards from the last N days")
+    prune.add_argument("--apply", action="store_true", help="really replace the journal")
     for name in ("install", "uninstall"):
         sub.add_parser(name, help=name + " the Claude Code hook").add_argument(
             "--apply", action="store_true", help="really change files")
@@ -703,6 +770,10 @@ def main(argv=None):
             except ValueError:
                 show.error("--since must be a valid date in YYYY-MM-DD format")
         return cmd_show(max(1, args.count), args.json, args.kind, args.model, args.since)
+    if args.command == "prune":
+        if args.days < 0 or args.days > (date.today() - date.min).days:
+            prune.error("--days must be a non-negative number within the supported date range")
+        return cmd_prune(args.days, args.apply)
     if args.command == "trace":
         return cmd_trace(args.file)
     if args.command == "check":

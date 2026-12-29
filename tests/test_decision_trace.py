@@ -437,6 +437,35 @@ class HookTest(Base):
         self.assertEqual(self.journal.stat().st_mode & 0o077, 0)
 
 
+class PruneTest(Base):
+    def test_dry_run_and_atomic_apply_keep_boundary_and_invalid_lines(self):
+        """Guards against accidental deletion in dry runs or losing unreadable lines."""
+        from datetime import date, timedelta
+        self.dir.mkdir()
+        self.spare.parent.mkdir()
+        cutoff = date.today() - timedelta(days=90)
+        old = json.dumps({"ts": str(cutoff - timedelta(days=1)), "ask": "old"}).encode() + b"\n"
+        boundary = json.dumps({"ts": str(cutoff), "ask": "boundary"}).encode() + b"\n"
+        invalid = b"not-json\n" + b'{"ts":"unknown"}\n' + b"\xff\n"
+        original = old + boundary + invalid
+        for path in (self.journal, self.spare):
+            path.write_bytes(original)
+        dry = self.run_tool("prune", "--days", "90")
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertEqual(dry.stdout.count(b"would remove 1 card(s)"), 2)
+        self.assertEqual(dry.stdout.count(b"kept 3 unreadable"), 2)
+        for path in (self.journal, self.spare):
+            self.assertEqual(path.read_bytes(), original)
+        result = self.run_tool("prune", "--days", "90", "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for path in (self.journal, self.spare):
+            self.assertEqual(path.read_bytes(), boundary + invalid)
+            if os.name != "nt":
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.run_tool("prune", "--days", "-1").returncode, 2)
+        self.assertEqual(self.run_tool("prune", "--days", "90", "--apply").returncode, 0)
+
+
 class CommandsTest(Base):
     """Commands for people."""
 
