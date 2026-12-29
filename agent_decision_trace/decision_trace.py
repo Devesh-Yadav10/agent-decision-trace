@@ -42,6 +42,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -158,7 +159,7 @@ class Words:
     """Compiled word lists: four lists of case-insensitive patterns that start and end on a word border.
 
     Patterns are kept apart, not joined into one: groups and flags of one cannot break its neighbours.
-    A slow pattern in your own list is not detected; Claude Code stops the hook after its timeout (15 s).
+    The check command probes custom patterns for slowness; the hook itself does not do this.
     """
 
     KEYS = ("scold", "not_scold", "praise", "not_praise")
@@ -166,6 +167,7 @@ class Words:
     def __init__(self, spec=None):
         """Load lists named in spec ("en,ru" or file paths). Problems go to self.errors, good patterns still work."""
         self.errors = []
+        self.custom_patterns = []
         self.scold, self.not_scold, self.praise, self.not_praise = [], [], [], []
         spec = spec if spec is not None else os.environ.get("DECISION_TRACE_WORDS") or ",".join(BUNDLED_WORDS)
         for name in (part.strip() for part in spec.split(",")):
@@ -192,7 +194,10 @@ class Words:
                 try:  # check one by one: a typo in your own list must not switch off all the others
                     if re.compile(pattern).search(""):
                         raise ValueError("matches empty text")
-                    getattr(self, key).append(re.compile(r"(?<!\w)(?:%s)(?!\w)" % pattern, re.I))
+                    compiled = re.compile(r"(?<!\w)(?:%s)(?!\w)" % pattern, re.I)
+                    getattr(self, key).append(compiled)
+                    if name not in BUNDLED_WORDS:
+                        self.custom_patterns.append((path, pattern, compiled.pattern))
                 except (re.error, TypeError, ValueError, OverflowError, RecursionError) as error:
                     self.errors.append("word list %s: bad pattern %r: %s" % (path, pattern, error))
 
@@ -571,11 +576,40 @@ def cmd_trace(path):
     return 1 if turn["error"] else 0
 
 
+def slow_custom_patterns(words, text):
+    """Probe each custom regex in a disposable process; never start processes in the hook.
+
+    The probes are deliberately heuristic, not a proof that a regex is safe.
+    Include the actual check input, and bound each subprocess even on Windows.
+    Allow time for interpreter startup on a loaded runner, not just matching.
+    """
+    worker = (
+        "import json,re,sys; pattern,texts=json.load(sys.stdin); "
+        "r=re.compile(pattern,re.I); "
+        "[r.sub('',text) for text in texts]"
+    )
+    samples = [text] + [char * 4096 + "!" for char in ("a", "b", "x", "0", " ")]
+    for path, original, pattern in words.custom_patterns:
+        try:
+            subprocess.run([sys.executable, "-c", worker],
+                           input=json.dumps([pattern, samples]), text=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=10, check=True)
+        except subprocess.TimeoutExpired:
+            yield "word list %s: slow pattern %r (probe timed out)" % (path, original)
+        except (OSError, subprocess.CalledProcessError):
+            yield "word list %s: could not check pattern %r" % (path, original)
+
+
 def cmd_check(text):
     """Tell whether a prompt would be recorded. Exit 0 = yes, 1 = no, 2 = a word list is broken."""
     words = Words()
     for error in words.errors:
         print(error, file=sys.stderr)
+    slow = next(slow_custom_patterns(words, text), None)
+    if slow:
+        print(slow, file=sys.stderr)
+        return 2  # do not evaluate a suspect pattern in this process
     hit = classify(text, words)
     print("%s: matched %r%s" % (hit[0], hit[1], "" if hit[2] else ", unsure (long prompt), saved silently")
           if hit else "no match, nothing would be recorded")
