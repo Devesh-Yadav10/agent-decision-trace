@@ -30,6 +30,6 @@ $ python3 -m agent_decision_trace check "check whether it's wrong"
 no match, nothing would be recorded
 ```
 
-A broken pattern is reported and skipped, the others keep working. A very slow pattern such as `(a+)+b` is not detected: Claude Code stops the hook after 15 seconds.
+A broken pattern is reported and skipped, the others keep working. The `check` command probes each custom pattern on its input and several long repeated strings in a subprocess. Each probe has a 10-second deadline including interpreter startup. If a probe times out, it names the suspect pattern and exits 2 without classifying the prompt. This is a heuristic, not a guarantee of safety. The hook does not run the probes: Claude Code still stops a slow hook after 15 seconds.
 
 The bundled lists contain no swear words on purpose. If you swear at your agent, add your words to your own file.

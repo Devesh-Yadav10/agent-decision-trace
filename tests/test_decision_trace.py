@@ -453,6 +453,25 @@ class CommandsTest(Base):
         self.assertEqual(self.run_tool("check", "hello").returncode, 1)
         self.assertEqual(self.run_tool("check", "hello", DECISION_TRACE_WORDS="absent.json").returncode, 2)
 
+    def test_check_names_slow_custom_patterns_without_hanging(self):
+        """Guards against a custom regex monopolising the check process."""
+        path = self.home / "words.json"
+        path.write_text(json.dumps({"scold": ["(a+)+b", "blimey"]}), encoding="utf-8")
+        started = dt.time.monotonic()
+        result = self.run_tool("check", "a" * 100, DECISION_TRACE_WORDS=str(path))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn(b"slow pattern", result.stderr)
+        self.assertIn(b"(a+)+b", result.stderr)
+        # The subprocess timeout also includes interpreter startup and scheduling.
+        self.assertLess(dt.time.monotonic() - started, 45)
+        path.write_text(json.dumps({"scold": ["blimey"]}), encoding="utf-8")
+        fast = self.run_tool("check", "blimey", DECISION_TRACE_WORDS=str(path))
+        self.assertEqual(fast.returncode, 0, fast.stderr)
+        self.assertNotIn(b"slow pattern", fast.stderr)
+        bundled = self.run_tool("check", "wrong again")
+        self.assertEqual(bundled.returncode, 0, bundled.stderr)
+        self.assertNotIn(b"slow pattern", bundled.stderr)
+
     def test_trace_and_show(self):
         """Guards against wrong order, a wrong count, and exit 0 on an unreadable transcript."""
         self.write(user("q"), agent(think("t"), say("a")))
